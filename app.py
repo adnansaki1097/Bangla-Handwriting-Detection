@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import threading
 from pathlib import Path
 
 try:
@@ -22,17 +23,6 @@ except ImportError:
     )
 
 import numpy as np
-
-try:
-    from tensorflow import keras
-except ImportError:
-    raise SystemExit(
-        "\n[Error] The 'tensorflow' package is not installed in your Python environment.\n"
-        "Please run:\n"
-        "    pip install tensorflow\n"
-        "or install all dependencies:\n"
-        "    pip install -r requirements.txt\n"
-    )
 
 from common import preprocess_image
 
@@ -69,6 +59,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="outputs/cnn_augmented.keras")
     ap.add_argument("--classes", default="outputs/class_names.json")
+    ap.add_argument("--lite", action="store_true", help="use the lightweight LiteRT model runtime")
     ap.add_argument("--share", action="store_true", help="create a public gradio.live link")
     args = ap.parse_args()
 
@@ -87,9 +78,52 @@ def main():
         )
 
     print(f"Loading model from {model_path} ...")
-    model = keras.models.load_model(model_path)
+    if args.lite:
+        try:
+            from ai_edge_litert.interpreter import Interpreter
+        except ImportError:
+            raise SystemExit(
+                "The LiteRT runtime is not installed. Run: pip install -r requirements-render.txt"
+            )
+
+        interpreter = Interpreter(model_path=str(model_path), num_threads=1)
+        interpreter.allocate_tensors()
+        input_detail = interpreter.get_input_details()[0]
+        output_detail = interpreter.get_output_details()[0]
+        size = int(input_detail["shape"][1])
+        inference_lock = threading.Lock()
+
+        def predict_probabilities(x):
+            data = x
+            if np.issubdtype(input_detail["dtype"], np.integer):
+                scale, zero_point = input_detail["quantization"]
+                if scale:
+                    data = np.round(data / scale + zero_point)
+            data = data.astype(input_detail["dtype"], copy=False)
+            with inference_lock:
+                interpreter.set_tensor(input_detail["index"], data)
+                interpreter.invoke()
+                probs = interpreter.get_tensor(output_detail["index"])[0]
+            if np.issubdtype(output_detail["dtype"], np.integer):
+                scale, zero_point = output_detail["quantization"]
+                if scale:
+                    probs = (probs.astype(np.float32) - zero_point) * scale
+            return probs
+    else:
+        try:
+            from tensorflow import keras
+        except ImportError:
+            raise SystemExit(
+                "TensorFlow is not installed. Install the project dependencies with: "
+                "pip install -r requirements.txt"
+            )
+        model = keras.models.load_model(model_path)
+        size = model.input_shape[1]
+
+        def predict_probabilities(x):
+            return model.predict(x, verbose=0)[0]
+
     class_names = json.loads(classes_path.read_text(encoding="utf-8"))
-    size = model.input_shape[1]
 
     def predict_drawn(img):
         gray = to_gray(img)
@@ -100,7 +134,7 @@ def main():
         if preprocessed.max() < 1:
             return {}, preprocessed
         x = preprocessed.astype("float32")[None, ..., None]
-        probs = model.predict(x, verbose=0)[0]
+        probs = predict_probabilities(x)
         top = np.argsort(probs)[::-1][:5]
         predictions = {class_names[i]: float(probs[i]) for i in top}
         return predictions, preprocessed
@@ -113,7 +147,7 @@ def main():
         if preprocessed.max() < 1:
             return {}, preprocessed
         x = preprocessed.astype("float32")[None, ..., None]
-        probs = model.predict(x, verbose=0)[0]
+        probs = predict_probabilities(x)
         top = np.argsort(probs)[::-1][:5]
         predictions = {class_names[i]: float(probs[i]) for i in top}
         return predictions, preprocessed

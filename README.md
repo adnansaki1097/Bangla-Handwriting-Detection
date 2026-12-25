@@ -16,6 +16,16 @@ A convolutional neural network that recognises handwritten Bangla digits and cha
 | [`evaluate.py`](evaluate.py) | Comprehensive test evaluation (accuracy, top-3, per-class F1, confusion matrix, top confusions, misclassified samples) |
 | [`app.py`](app.py) | Interactive Gradio demo: draw or upload any character, see live 64×64 preprocessed input, and get top-5 predictions |
 
+## Deploy on Render
+
+The repository includes a LiteRT model export for smaller hosting instances. Create a Python web service from this repository and set:
+
+- **Build command:** `pip install -r requirements-render.txt`
+- **Start command:** `python app.py --lite --model outputs/cnn_augmented.tflite`
+- **Plan:** Free
+
+The app listens on Render's `PORT` environment variable. The full Keras model remains available for local use with `python app.py`.
+
 ---
 
 ## 2. Dataset: BanglaLekha-Isolated (84 Classes)
