@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 try:
@@ -149,7 +150,11 @@ def main():
                     out_up_preview = gr.Image(label="Processed CNN Input (64x64)", image_mode="L")
             btn_up.click(predict_uploaded, inputs=up, outputs=[out_up_label, out_up_preview])
 
-    demo.launch(share=args.share)
+    demo.launch(
+        share=args.share,
+        server_name="0.0.0.0",
+        server_port=int(os.environ.get("PORT", "7860")),
+    )
 
 
 if __name__ == "__main__":

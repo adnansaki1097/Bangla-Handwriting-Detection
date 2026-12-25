@@ -11,4 +11,5 @@ BanglaLekha-Isolated/
 # Keep the trained model; omit generated arrays and evaluation artifacts.
 outputs/*
 !outputs/cnn_augmented.keras
+!outputs/class_names.json
 !outputs/
