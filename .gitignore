@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+
+# Dataset files are large and should be provided separately.
+BanglaLekha-Isolated/
+
+# Keep the trained model; omit generated arrays and evaluation artifacts.
+outputs/*
+!outputs/cnn_augmented.keras
+!outputs/

@@ -1,0 +1,7 @@
+tensorflow>=2.16        # use tensorflow-cpu if you have no GPU (smaller install)
+numpy
+scikit-learn
+matplotlib
+pillow
+tqdm
+gradio>=4.0             # only needed for app.py
